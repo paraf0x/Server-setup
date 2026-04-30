@@ -8,10 +8,11 @@ everyone.
 ## Features
 
 - Submit a suggestion (name, short description, link)
-- Vote (or un-vote) on any suggestion
-- Browse all suggestions, sorted by votes / newest / oldest
-- Users enter a name once; it's used for both suggesting and voting and
-  remembered in the browser
+- Up- and downvote any suggestion (one vote per name; click again to clear)
+- Comment on any suggestion
+- Browse all suggestions, sorted by score / newest / oldest
+- Users enter a name once; it's used for suggesting, voting and commenting,
+  and remembered in the browser
 
 ## Files
 
@@ -59,7 +60,18 @@ In **Realtime Database → Rules**, replace the rules with:
         "suggestedBy": { ".validate": "newData.isString() && newData.val().length <= 32" },
         "createdAt":   { ".validate": "newData.isNumber() || newData.val() == now" },
         "voteCount":   { ".validate": "newData.isNumber()" },
-        "votes":       { "$voter": { ".validate": "newData.isBoolean()" } },
+        "votes": {
+          "$voter": { ".validate": "newData.isNumber() && (newData.val() == 1 || newData.val() == -1)" }
+        },
+        "comments": {
+          "$cid": {
+            ".validate": "newData.hasChildren(['by','text','createdAt'])",
+            "by":        { ".validate": "newData.isString() && newData.val().length <= 32" },
+            "text":      { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
+            "createdAt": { ".validate": "newData.isNumber() || newData.val() == now" },
+            "$other":    { ".validate": false }
+          }
+        },
         "$other":      { ".validate": false }
       }
     }

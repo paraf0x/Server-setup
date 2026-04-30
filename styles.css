@@ -239,28 +239,54 @@ button:disabled {
   align-items: center;
   justify-content: flex-start;
   min-width: 64px;
+  gap: 4px;
 }
 
 .vote-btn {
   width: 56px;
   padding: 6px 0;
   font-size: 1.1rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
 }
 
-.vote-btn.voted {
+.vote-btn.up:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.vote-btn.down:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.vote-btn.voted-up {
   background: var(--accent-dark);
+  border-color: var(--accent-dark);
+  color: var(--text);
+}
+
+.vote-btn.voted-down {
+  background: #8a2c22;
+  border-color: #8a2c22;
   color: var(--text);
 }
 
 .vote-count {
-  margin-top: 6px;
   font-weight: 700;
   font-size: 1.2rem;
+  min-width: 2ch;
+  text-align: center;
 }
 
-.vote-label {
-  font-size: 0.75rem;
-  color: var(--muted);
+.vote-count.positive {
+  color: var(--accent);
+}
+
+.vote-count.negative {
+  color: var(--danger);
 }
 
 .suggestion-body h3 {
@@ -298,6 +324,92 @@ footer {
   padding: 24px 16px 32px;
 }
 
+/* Comments */
+.comments {
+  margin-top: 12px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+
+.comments > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  list-style: none;
+  user-select: none;
+  padding: 4px 0;
+}
+
+.comments > summary::-webkit-details-marker {
+  display: none;
+}
+
+.comments > summary::before {
+  content: "▶";
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 0.7rem;
+  transition: transform 0.15s ease;
+}
+
+.comments[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.comment-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+}
+
+.comment-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.comment-by {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.comment-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.95rem;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.comment-form textarea {
+  font-size: 0.9rem;
+}
+
+.comment-form button {
+  align-self: flex-end;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+}
+
 @media (max-width: 480px) {
   .suggestion {
     grid-template-columns: 1fr;
@@ -306,8 +418,5 @@ footer {
     flex-direction: row;
     gap: 10px;
     min-width: 0;
-  }
-  .vote-count {
-    margin-top: 0;
   }
 }

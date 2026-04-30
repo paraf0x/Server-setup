@@ -11,6 +11,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const NAME_KEY = "mc-suggestions:player-name";
 const MAX_NAME_LEN = 32;
+const MAX_COMMENT_LEN = 500;
 
 const els = {
   playerName: document.getElementById("player-name"),
@@ -90,6 +91,18 @@ function formatDate(ts) {
   });
 }
 
+// Treat legacy boolean `true` as +1 so older data stays consistent.
+function voteValue(v) {
+  if (v === true || v === 1) return 1;
+  if (v === -1) return -1;
+  return 0;
+}
+
+function calcScore(votes) {
+  if (!votes) return 0;
+  return Object.values(votes).reduce((sum, v) => sum + voteValue(v), 0);
+}
+
 function initIdentity() {
   const stored = getStoredName();
   if (stored) {
@@ -121,7 +134,7 @@ function requireName() {
   if (!name) {
     setStatus(
       els.identityStatus,
-      "Enter your name above before suggesting or voting.",
+      "Enter your name above before suggesting, voting or commenting.",
       "error",
     );
     els.playerName.focus();
@@ -160,7 +173,7 @@ function initSuggestionForm() {
         link,
         suggestedBy: name,
         createdAt: serverTimestamp(),
-        votes: { [encodeNameKey(name)]: true },
+        votes: { [encodeNameKey(name)]: 1 },
         voteCount: 1,
       });
       els.form.reset();
@@ -174,7 +187,7 @@ function initSuggestionForm() {
   });
 }
 
-async function toggleVote(suggestionId) {
+async function castVote(suggestionId, direction) {
   const name = requireName();
   if (!name) return;
   const key = encodeNameKey(name);
@@ -184,13 +197,14 @@ async function toggleVote(suggestionId) {
     await runTransaction(suggestionRef, (current) => {
       if (current === null) return current;
       const votes = current.votes || {};
-      if (votes[key]) {
-        delete votes[key];
+      const existingDir = voteValue(votes[key]);
+      if (existingDir === direction) {
+        delete votes[key]; // toggle off
       } else {
-        votes[key] = true;
+        votes[key] = direction;
       }
       current.votes = votes;
-      current.voteCount = Object.keys(votes).length;
+      current.voteCount = calcScore(votes);
       return current;
     });
   } catch (err) {
@@ -199,10 +213,31 @@ async function toggleVote(suggestionId) {
   }
 }
 
+async function addComment(suggestionId, rawText) {
+  const name = requireName();
+  if (!name) return false;
+  const text = (rawText || "").trim().slice(0, MAX_COMMENT_LEN);
+  if (!text) return false;
+
+  try {
+    await push(ref(db, `suggestions/${suggestionId}/comments`), {
+      by: name,
+      text,
+      createdAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.error(err);
+    setStatus(els.listStatus, `Comment failed: ${err.message}`, "error");
+    return false;
+  }
+}
+
 function getSortedSuggestions() {
   const entries = Object.entries(suggestionsCache).map(([id, s]) => ({
     id,
     ...s,
+    score: calcScore(s.votes),
   }));
   const mode = els.sort.value;
   if (mode === "newest") {
@@ -211,12 +246,52 @@ function getSortedSuggestions() {
     entries.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   } else {
     entries.sort((a, b) => {
-      const diff = (b.voteCount || 0) - (a.voteCount || 0);
+      const diff = b.score - a.score;
       if (diff !== 0) return diff;
       return (b.createdAt || 0) - (a.createdAt || 0);
     });
   }
   return entries;
+}
+
+function renderComments(item) {
+  const raw = item.comments || {};
+  const list = Object.entries(raw)
+    .map(([id, c]) => ({ id, ...c }))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+  const itemsHtml = list
+    .map(
+      (c) => `
+        <li class="comment">
+          <div class="comment-head">
+            <span class="comment-by">${escapeHtml(c.by || "anonymous")}</span>
+            <span class="comment-time">${escapeHtml(formatDate(c.createdAt))}</span>
+          </div>
+          <p class="comment-text">${escapeHtml(c.text || "")}</p>
+        </li>`,
+    )
+    .join("");
+
+  const summaryLabel = `💬 ${list.length} comment${list.length === 1 ? "" : "s"}`;
+  const openAttr = list.length > 0 ? "open" : "";
+
+  return `
+    <details class="comments" ${openAttr}>
+      <summary>${summaryLabel}</summary>
+      ${list.length ? `<ul class="comment-list">${itemsHtml}</ul>` : ""}
+      <form class="comment-form" data-id="${item.id}">
+        <textarea
+          name="comment"
+          maxlength="${MAX_COMMENT_LEN}"
+          rows="2"
+          placeholder="Add a comment…"
+          required
+        ></textarea>
+        <button type="submit">Post comment</button>
+      </form>
+    </details>
+  `;
 }
 
 function render() {
@@ -227,7 +302,10 @@ function render() {
     setStatus(els.listStatus, "No suggestions yet. Be the first!");
     return;
   }
-  setStatus(els.listStatus, `${items.length} suggestion${items.length === 1 ? "" : "s"}.`);
+  setStatus(
+    els.listStatus,
+    `${items.length} suggestion${items.length === 1 ? "" : "s"}.`,
+  );
 
   const myKey = encodeNameKey(sanitizeName(els.playerName.value || getStoredName()));
 
@@ -235,16 +313,14 @@ function render() {
     const li = document.createElement("li");
     li.className = "suggestion";
 
-    const voteCount = item.voteCount || 0;
-    const hasVoted = !!(item.votes && myKey && item.votes[myKey]);
+    const myVote = myKey ? voteValue((item.votes || {})[myKey]) : 0;
+    const score = item.score;
 
     li.innerHTML = `
       <div class="vote">
-        <button class="vote-btn ${hasVoted ? "voted" : ""}" data-id="${item.id}" type="button" aria-label="${hasVoted ? "Remove vote" : "Vote up"}">
-          ${hasVoted ? "✓" : "▲"}
-        </button>
-        <div class="vote-count">${voteCount}</div>
-        <div class="vote-label">vote${voteCount === 1 ? "" : "s"}</div>
+        <button class="vote-btn up ${myVote === 1 ? "voted-up" : ""}" data-id="${item.id}" data-dir="1" type="button" aria-label="${myVote === 1 ? "Remove upvote" : "Upvote"}">▲</button>
+        <div class="vote-count ${score > 0 ? "positive" : score < 0 ? "negative" : ""}">${score}</div>
+        <button class="vote-btn down ${myVote === -1 ? "voted-down" : ""}" data-id="${item.id}" data-dir="-1" type="button" aria-label="${myVote === -1 ? "Remove downvote" : "Downvote"}">▼</button>
       </div>
       <div class="suggestion-body">
         <h3>${escapeHtml(item.name || "Untitled")}</h3>
@@ -254,11 +330,26 @@ function render() {
         </p>
         <p class="description">${escapeHtml(item.description || "")}</p>
         <p><a href="${escapeHtml(item.link || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.link || "")}</a></p>
+        ${renderComments(item)}
       </div>
     `;
 
-    li.querySelector(".vote-btn").addEventListener("click", () => {
-      toggleVote(item.id);
+    li.querySelectorAll(".vote-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dir = parseInt(btn.dataset.dir, 10);
+        castVote(btn.dataset.id, dir);
+      });
+    });
+
+    const commentForm = li.querySelector(".comment-form");
+    commentForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ta = commentForm.querySelector("textarea");
+      const submitBtn = commentForm.querySelector("button");
+      submitBtn.disabled = true;
+      const ok = await addComment(commentForm.dataset.id, ta.value);
+      submitBtn.disabled = false;
+      if (ok) ta.value = "";
     });
 
     els.list.appendChild(li);
