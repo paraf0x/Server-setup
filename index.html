@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minecraft Server — Mod & Plugin Suggestions</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <h1>Mod &amp; Plugin Suggestions</h1>
+      <p class="tagline">Pitch a mod or plugin for the server. Vote for the ones you want.</p>
+    </header>
+
+    <main>
+      <section class="card" id="identity-card">
+        <h2>Your name</h2>
+        <p class="muted">Enter your in-game name. It's saved on this device and used for both suggesting and voting.</p>
+        <div class="row">
+          <input
+            id="player-name"
+            type="text"
+            maxlength="32"
+            placeholder="Steve"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="save-name" type="button">Save</button>
+        </div>
+        <p id="identity-status" class="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <h2>Make a suggestion</h2>
+        <form id="suggestion-form">
+          <label>
+            <span>Name</span>
+            <input
+              id="s-name"
+              type="text"
+              required
+              maxlength="80"
+              placeholder="e.g. Create"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            <span>Short description</span>
+            <textarea
+              id="s-description"
+              required
+              maxlength="400"
+              rows="3"
+              placeholder="What does it do? Why should we add it?"
+            ></textarea>
+          </label>
+          <label>
+            <span>Link</span>
+            <input
+              id="s-link"
+              type="url"
+              required
+              placeholder="https://modrinth.com/... or https://www.curseforge.com/..."
+              autocomplete="off"
+            />
+          </label>
+          <button type="submit" id="submit-suggestion">Submit suggestion</button>
+          <p id="form-status" class="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="list-header">
+          <h2>All suggestions</h2>
+          <div class="controls">
+            <label class="sort-label">
+              Sort:
+              <select id="sort">
+                <option value="votes">Most votes</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p id="list-status" class="status" aria-live="polite">Loading…</p>
+        <ul id="suggestions" class="suggestions"></ul>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Hosted on GitHub Pages · Data stored in Firebase Realtime Database.
+      </p>
+    </footer>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
