@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seed suggestions — one-time</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .seed-warning {
+        background: #3a2a26;
+        border: 1px solid var(--danger);
+        padding: 12px;
+        border-radius: var(--radius);
+        margin-bottom: 16px;
+      }
+      #log {
+        max-height: 360px;
+        overflow-y: auto;
+        background: #1f221e;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 10px;
+        font-size: 0.85rem;
+        margin-top: 12px;
+      }
+      #log .ok { color: var(--accent); }
+      #log .skip { color: var(--muted); }
+      #log .err { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <h1>Seed suggestions</h1>
+      <p class="tagline">One-time bulk import under the name <strong>UnicornBeef</strong>.</p>
+    </header>
+    <main>
+      <section class="card">
+        <div class="seed-warning">
+          <strong>⚠ This page writes directly to the database.</strong>
+          It skips any entry whose name already exists from UnicornBeef, so
+          running it twice is safe. Delete this file after you're done.
+        </div>
+        <button id="run" type="button">Seed database now</button>
+        <p id="status" class="status" aria-live="polite"></p>
+        <div id="log"></div>
+        <p style="margin-top:16px"><a href="./" style="color: var(--link)">← back to the site</a></p>
+      </section>
+    </main>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+      import {
+        getDatabase,
+        ref,
+        get,
+        push,
+        serverTimestamp,
+      } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+      import { firebaseConfig } from "./firebase-config.js";
+
+      const SUGGESTER = "UnicornBeef";
+
+      // [name, description, link]
+      // For Create add-ons / Vanilla Backport / YUNG's the links are Modrinth
+      // searches — replace with the exact mod page after seeding.
+      const seed = [
+        // Decorative
+        ["Armor Poser", "Pose armor stands with detailed limb control for fancy decoration.", "https://modrinth.com/mod/armor-poser"],
+
+        // Equipment
+        ["Artifacts", "Adds passive trinkets like rings, belts and gloves with unique effects.", "https://modrinth.com/mod/artifacts"],
+        ["Elytra Slot", "Dedicated elytra slot so you can wear it alongside a chestplate.", "https://modrinth.com/mod/elytra-slot"],
+        ["Just Paxels", "Combines pickaxe, axe and shovel into a single multi-tool (paxel).", "https://modrinth.com/mod/just-paxels"],
+
+        // Biomes
+        ["BetterEnd", "Overhauls The End with new biomes, plants, blocks and mobs.", "https://modrinth.com/mod/betterend"],
+        ["BetterNether", "Overhauls the Nether with new biomes, vegetation and structures.", "https://modrinth.com/mod/betternether"],
+        ["Biomes O' Plenty", "Adds 80+ new overworld biomes packed with flora and unique blocks.", "https://www.curseforge.com/minecraft/mc-mods/biomes-o-plenty"],
+
+        // Utility
+        ["BetterF3", "Replaces the F3 debug screen with a clean, customisable layout.", "https://modrinth.com/mod/betterf3"],
+        ["Clumps", "Groups XP orbs together to cut lag and make farms tidier.", "https://modrinth.com/mod/clumps"],
+        ["Lithium", "General-purpose game-logic optimiser; faster ticks and less server lag.", "https://modrinth.com/mod/lithium"],
+        ["Roughly Enough Items (REI)", "Recipe and item viewer — see how to craft anything in the pack.", "https://modrinth.com/mod/rei"],
+        ["Simple Voice Chat", "Proximity voice chat built into the server. No Discord needed.", "https://modrinth.com/mod/simple-voice-chat"],
+        ["Sodium", "Massive client-side render performance boost; large FPS gains.", "https://modrinth.com/mod/sodium"],
+
+        // Content
+        ["Vanilla Backport", "Backports features from newer Minecraft versions to the current one.", "https://modrinth.com/mods?q=vanilla+backport"],
+        ["Create", "Massive tech mod with kinetics, contraptions, automation and trains.", "https://modrinth.com/mod/create"],
+        ["Create: Cobblestone", "Adds proper cobble generators and processing for Create setups.", "https://modrinth.com/mods?q=create+cobblestone"],
+        ["Create: Deco", "More decorative blocks, slabs and pillars in the Create style.", "https://modrinth.com/mod/create-deco"],
+        ["Create: Clipboard Curios", "Wear the Create clipboard in a Curios slot for quick access.", "https://modrinth.com/mods?q=create+clipboard+curios"],
+        ["Create: Curios Jetpack & Backtank", "Wear Create's copper backtank as a Curios item; adds jetpack support.", "https://modrinth.com/mods?q=create+jetpack+backtank"],
+        ["Create: Enchantment Industry", "Automate enchanting and XP production using Create machinery.", "https://modrinth.com/mod/create-enchantment-industry"],
+        ["Create: Threaded Trains", "Multi-threaded pathfinding for huge Create train networks.", "https://modrinth.com/mods?q=create+threaded+trains"],
+        ["Create: Trimmed", "Assemble armor trims using Create machinery instead of smithing.", "https://modrinth.com/mods?q=create+trimmed"],
+        ["Create: Winery", "Vineyards, wine presses and aging barrels powered by Create.", "https://modrinth.com/mods?q=create+winery"],
+        ["Farmer's Delight", "Adds cooking, new crops and farm/kitchen-themed blocks and foods.", "https://modrinth.com/mod/farmers-delight"],
+        ["Refined Storage", "Digital storage network: terminals, drives, autocrafting.", "https://modrinth.com/mod/refined-storage"],
+        ["Sophisticated Backpacks", "Tiered upgradable backpacks with filters, pumps and auto-pickup.", "https://www.curseforge.com/minecraft/mc-mods/sophisticated-backpacks"],
+        ["YUNG's Better Structures (family)", "Set of mods overhauling vanilla structures: mineshafts, strongholds, fortresses, dungeons, etc.", "https://modrinth.com/user/YUNGNICKYOUNG"],
+
+        // Vanilla Tweaks Data Packs (all distributed via the official picker)
+        ["Mini Blocks (datapack)", "Place miniature versions of full blocks on shulker boxes for decoration.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["More Head Drops (datapack)", "Many mobs have a small chance to drop their head when killed.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Player Head Drops (datapack)", "Players drop their head when killed by another player.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Silence Mobs (datapack)", "Name a mob 'silence me' with a name tag to mute its sounds.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Fast Leaf Decay (datapack)", "Leaves decay almost instantly after a tree is chopped.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Painting Picker (datapack)", "Right-click a painting to cycle through its variants.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Unlock All Recipes (datapack)", "Unlocks every recipe in the recipe book on join — no more grinding.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Anti Enderman Grief (datapack)", "Endermen can no longer pick up and move blocks.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Graves (datapack) — tentative", "Drops a chest at your death location holding all your items.", "https://vanillatweaks.net/picker/datapacks/"],
+        ["Teleport Commands (datapack) — tentative", "Adds /home, /back, /spawn-style teleport commands.", "https://vanillatweaks.net/picker/datapacks/"],
+      ];
+
+      const statusEl = document.getElementById("status");
+      const logEl = document.getElementById("log");
+      const runBtn = document.getElementById("run");
+
+      function log(msg, cls) {
+        const line = document.createElement("div");
+        if (cls) line.className = cls;
+        line.textContent = msg;
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function encodeNameKey(name) {
+        return encodeURIComponent(name.toLowerCase()).replace(/\./g, "%2E");
+      }
+
+      const values = Object.values(firebaseConfig);
+      if (values.some((v) => typeof v === "string" && v.includes("REPLACE_ME"))) {
+        statusEl.textContent = "Firebase is not configured. See README.md.";
+        statusEl.classList.add("error");
+        runBtn.disabled = true;
+      }
+
+      runBtn.addEventListener("click", async () => {
+        runBtn.disabled = true;
+        statusEl.textContent = "Connecting…";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const root = ref(db, "suggestions");
+
+        // Build a set of existing UnicornBeef suggestion names so we don't duplicate.
+        let existing = new Set();
+        try {
+          const snap = await get(root);
+          const data = snap.val() || {};
+          for (const id in data) {
+            const s = data[id];
+            if (s && s.suggestedBy === SUGGESTER && typeof s.name === "string") {
+              existing.add(s.name);
+            }
+          }
+          log(`Found ${existing.size} existing UnicornBeef suggestion(s) — those will be skipped.`, "skip");
+        } catch (err) {
+          log(`Couldn't read existing suggestions: ${err.message}`, "err");
+          statusEl.textContent = "Aborted.";
+          statusEl.classList.add("error");
+          return;
+        }
+
+        let added = 0;
+        let skipped = 0;
+        let failed = 0;
+
+        for (const [name, description, link] of seed) {
+          if (existing.has(name)) {
+            log(`skip · ${name}`, "skip");
+            skipped++;
+            continue;
+          }
+          try {
+            await push(root, {
+              name,
+              description,
+              link,
+              suggestedBy: SUGGESTER,
+              createdAt: serverTimestamp(),
+              votes: { [encodeNameKey(SUGGESTER)]: 1 },
+              voteCount: 1,
+            });
+            log(`add  · ${name}`, "ok");
+            added++;
+          } catch (err) {
+            log(`fail · ${name} — ${err.message}`, "err");
+            failed++;
+          }
+        }
+
+        statusEl.textContent = `Done. Added ${added}, skipped ${skipped}, failed ${failed}.`;
+        statusEl.classList.add(failed === 0 ? "success" : "error");
+      });
+    </script>
+  </body>
+</html>
