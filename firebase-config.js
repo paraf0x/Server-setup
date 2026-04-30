@@ -1,16 +1,15 @@
-// Firebase configuration.
-// Replace the values below with your own Firebase project's config.
-// See README.md for step-by-step setup instructions.
-//
-// You can find these values in the Firebase Console:
-//   Project settings -> General -> Your apps -> SDK setup and configuration
+// Firebase configuration for this project.
+// The apiKey here is not secret — it identifies the Firebase project.
+// Data is protected by the Realtime Database security rules
+// (see README.md, "Lock down the database").
 
 export const firebaseConfig = {
-  apiKey: "REPLACE_ME",
-  authDomain: "REPLACE_ME.firebaseapp.com",
-  databaseURL: "https://REPLACE_ME-default-rtdb.firebaseio.com",
-  projectId: "REPLACE_ME",
-  storageBucket: "REPLACE_ME.appspot.com",
-  messagingSenderId: "REPLACE_ME",
-  appId: "REPLACE_ME",
+  apiKey: "AIzaSyDEL1rADdL9lgfIVM-Nb8prNcwI1ZezgbY",
+  authDomain: "server-setup-c2371.firebaseapp.com",
+  databaseURL: "https://server-setup-c2371-default-rtdb.firebaseio.com",
+  projectId: "server-setup-c2371",
+  storageBucket: "server-setup-c2371.firebasestorage.app",
+  messagingSenderId: "1056672143037",
+  appId: "1:1056672143037:web:b105e933beaf783bf8c9d4",
+  measurementId: "G-DZS26NC8F8",
 };
